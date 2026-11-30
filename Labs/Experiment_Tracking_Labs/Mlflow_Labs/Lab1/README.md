@@ -1,31 +1,95 @@
-# MLflow Lab 1 – Experiment Tracking and Model Serving
+# MLflow Lab 1: Tracking, Saving and Serving a Model
 
-## What this lab does
-- Trains scikit-learn models on the diabetes dataset and tracks them with MLflow (parameters, metrics, models).
-- Loads a saved model back from MLflow using its run ID.
-- Registers a model and serves it as a REST API with `mlflow models serve`, then sends it test data for predictions.
+In this lab I used MLflow to keep track of machine learning experiments, save trained models, and turn a model into a small web service that returns predictions.
 
-## My changes
-1. **Logged test metrics (test RMSE and test R²).** The original lab only logged training metrics, which overstate performance. Result: training R² = 0.53, test R² = 0.45, so the model does worse on unseen data than training scores suggest.
-2. **Fixed the registered model name.** It was registered as "RandomForest" but is a LinearRegression. Renamed to `DiabetesLinearRegression`.
-3. **Made the lab work with MLflow 3.x:**
-   - Added `skops_trusted_types` so the random forest model can be saved (the new MLflow blocks it otherwise).
-   - Replaced the deprecated `artifact_path` with `name=`.
-   - Served the model on port 5002 so it doesn't clash with the MLflow UI on 5001.
-   - Sent prediction requests using the `instances` format expected by MLflow 3.x.
+All models are trained on scikit-learn's **diabetes dataset**, which predicts how much a patient's diabetes will progress over a year.
 
-## How to run
+---
+
+## What I did
+
+### 1. Tracked training runs
+Every time a model was trained, MLflow recorded its settings, its scores and the model itself. All runs show up in the MLflow dashboard.
+
+![Runs list](screenshots/01_runs_list.png)
+
+The red ✗ runs are my first attempts, which failed because of an MLflow version issue (explained below). The green ✓ runs are after the fix.
+
+### 2. Looked inside a run
+Each run stores the model's settings (parameters), how well it did (metrics), and the saved model.
+
+![Run details](screenshots/02_starter_run_details.png)
+
+### 3. Served the model as an API
+I started a local model server with `mlflow models serve`. It runs on my laptop and answers prediction requests.
+
+![Model server running](screenshots/06_model_server_running.png)
+
+Then I sent it the test patients' data and got a prediction back for each one.
+
+![Predictions from the served model](screenshots/05_served_predictions.png)
+
+---
+
+## My changes to the lab
+
+### Change 1: Measured the model on test data
+The original lab only recorded **training** scores, which means the model was graded on data it had already seen. That makes it look better than it really is.
+
+I added two test metrics, `test_rmse` and `test_r2`, which measure the model on data it had never seen.
+
+| Score | Training | Test |
+|---|---|---|
+| R² (higher is better) | 0.53 | 0.45 |
+
+The model does worse on new data. Without this change, the lab would never show that.
+
+![Test metrics in MLflow](screenshots/04_test_metrics.png)
+
+### Change 2: Fixed a misleading model name
+The original code registered the model as **"RandomForest"**, but the model is actually a **Linear Regression**. I renamed it to `DiabetesLinearRegression`.
+
+![Old and new model names](screenshots/03_model_renamed.png)
+
+### Change 3: Made the lab work with the latest MLflow (3.x)
+The lab was written for an older MLflow version, so a few things broke. I fixed them:
+
+- **Saving the model failed.** The new MLflow blocks some model types unless you mark them as trusted. I added `skops_trusted_types` so the random forest model could be saved.
+- **A setting was renamed.** I replaced the old `artifact_path` with the new `name=` option.
+- **Two servers wanted the same port.** The dashboard and the model server both used port 5001, so I moved the model server to **5002**.
+- **The prediction request format changed.** I updated the request to use the `instances` format that MLflow 3.x expects.
+
+---
+
+## How to run it
+
+**1. Set up the environment**
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
 ```
-1. Run `starter.ipynb`, then Steps 2–4 of `serving.ipynb`.
-2. Dashboard: `mlflow ui --port 5001`
-3. Serve the model (in a new terminal):
-   `export MLFLOW_TRACKING_URI=sqlite:///mlflow.db`
-   `mlflow models serve --env-manager=local -m models:/DiabetesLinearRegression/1 -h 127.0.0.1 -p 5002`
-4. Run Step 7 of `serving.ipynb` to get predictions.
 
-## Screenshots
-See the `screenshots/` folder.
+**2. Run the notebooks**
+- Run all cells in `starter.ipynb`, except the `!mlflow ui` cells.
+- Run Steps 2–4 in `serving.ipynb`.
+
+**3. Open the dashboard** (in a new terminal)
+```bash
+mlflow ui --port 5001
+```
+Then go to http://127.0.0.1:5001
+
+**4. Start the model server** (in another new terminal)
+```bash
+export MLFLOW_TRACKING_URI=sqlite:///mlflow.db
+mlflow models serve --env-manager=local -m models:/DiabetesLinearRegression/1 -h 127.0.0.1 -p 5002
+```
+
+**5. Get predictions**
+Run Step 7 in `serving.ipynb`.
+
+---
+
+## Tools used
+Python 3.14 · MLflow 3.18 · scikit-learn · VS Code
