@@ -1,4 +1,4 @@
-# Docker Lab 2 — My Changes
+# Docker Lab 2 - My Changes
 
 ## What this lab does
 This lab trains a small model that predicts the type of Iris flower, then runs a web page where you can enter flower measurements and get a prediction. Everything runs inside Docker.
