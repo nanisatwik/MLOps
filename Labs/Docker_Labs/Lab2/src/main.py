@@ -6,17 +6,15 @@ import numpy as np
 
 app = Flask(__name__, static_folder='statics')
 
-# URL of your Flask API for making predictions
-api_url = 'http://0.0.0.0:4000/predict'  # Update with the actual URL
-
 # Load the TensorFlow model
-model = tf.keras.models.load_model('my_model.keras')  # Replace 'my_model.keras' with the actual model file
+model = tf.keras.models.load_model('my_model.keras')
 class_labels = ['Setosa', 'Versicolor', 'Virginica']
 
 
 @app.route('/')
 def home():
     return "Welcome to the Iris Classifier API!"
+
 
 @app.route('/predict', methods=['GET', 'POST'])
 def predict():
@@ -33,11 +31,10 @@ def predict():
             prediction = model.predict(input_data)
             predicted_class = class_labels[np.argmax(prediction)]
 
-            # Return the predicted class in the response
-            # Use jsonify() instead of json.dumps() in Flask
             return jsonify({"predicted_class": predicted_class})
-        except Exception as e:
-            return jsonify({"error": str(e)})
+        except (KeyError, ValueError) as e:
+            # Missing field or non-numeric input: the client's mistake
+            return jsonify({"error": str(e)}), 400
     elif request.method == 'GET':
         return render_template('predict.html')
     else:
@@ -46,9 +43,10 @@ def predict():
 
 @app.route("/health")
 def health():
-    return jsonify({"status": "ok"}), 200    
+    return jsonify({"status": "ok"}), 200
+
 
 if __name__ == "__main__":
-        port = int(os.environ.get("PORT", 8080))
-        debug = os.environ.get("FLASK_DEBUG", "0") == "1"
-        app.run(debug=debug, host="0.0.0.0", port=port)
+    port = int(os.environ.get("PORT", 8080))
+    debug = os.environ.get("FLASK_DEBUG", "0") == "1"
+    app.run(debug=debug, host="0.0.0.0", port=port)

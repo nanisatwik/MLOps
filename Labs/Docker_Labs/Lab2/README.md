@@ -9,12 +9,13 @@ There are two ways to run it:
 
 ## Problems I found in the original lab
 1. **The app couldn't be opened.** The Python app ran on port 4000, but Docker was set up for port 80. Because they didn't match, the web page never loaded. I made them all use the same port (8080).
-2. **Debug mode was left on.** Flask's debug mode lets anyone who opens the page run code on the server. That's unsafe inside a container, so I turned it off by default.
+2. **Debug mode was left on.** Flask's debug mode includes a tool that can run code on the server. That should never be on inside a container, so I turned it off by default.
+3. **Errors looked like success.** If you sent bad input, the app returned an error message but still said "200 OK". It now returns "400 Bad Request", so it's clear the request failed.
 
 ## What I changed and why
 - **Smaller base image:** The serving part now uses `python:3.10-slim` instead of the full Python image. Less unnecessary software, smaller image.
 - **No pip cache:** Added `--no-cache-dir` so downloaded install files don't stay inside the image.
-- **Faster rebuilds:** The requirements are copied before the code. Now changing the code doesn't reinstall TensorFlow every time.
+- **Faster rebuilds:** The requirements are copied before the code, so changing the code doesn't reinstall TensorFlow every time.
 - **Not running as admin:** The app runs as a normal user (`appuser`) instead of root. Safer if something goes wrong.
 - **Health check:** Added a `/health` page. Docker checks it every 30 seconds to make sure the app is actually working.
 - **Removed an unsafe flag:** Removed `--trusted-host`, an old setting that skipped security checks during installs.
@@ -28,7 +29,7 @@ There are two ways to run it:
 | Original | 4.15 GB |
 | After my changes | 2.09 GB (about 50% smaller) |
 
-Most of the remaining size is TensorFlow itself. Rebuilding after a small change now takes under 1 second.
+Most of the remaining size is TensorFlow itself. Because dependencies are installed before the code is copied, rebuilding without changing requirements skips the TensorFlow install entirely.
 
 ## How to run it
 
@@ -65,7 +66,13 @@ This prints `appuser`, which shows the app runs as a normal user.
 
 ![Running as appuser](screenshots/whoami.png)
 
-**Step 6: Stop it.**
+**Step 6: Test bad input.**
+```bash
+curl -i -X POST localhost:8081/predict -d "sepal_length=abc"
+```
+The first line shows `400 BAD REQUEST`.
+
+**Step 7: Stop it.**
 ```bash
 docker rm -f lab-test
 ```
